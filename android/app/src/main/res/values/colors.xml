@@ -1,23 +1,35 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="pk_navy_primary">#0D47A1</color>
-    <color name="pk_navy_dark">#002171</color>
-    <color name="pk_blue_button">#1565C0</color>
-    <color name="pk_gold_accent">#FFC107</color>
-    <color name="pk_gold_bright">#FFD54F</color>
+    <color name="pk_navy_primary">#0F294A</color>
+    <color name="pk_navy_dark">#0A1C33</color>
+    <color name="pk_navy_soft">#E2E8F0</color>
+    <color name="pk_blue_button">#1E3A8A</color>
+    <color name="pk_gold_accent">#F59E0B</color>
+    <color name="pk_gold_bright">#FBBF24</color>
     <color name="pk_bg_surface">#F4F6F9</color>
     <color name="pk_card_bg">#FFFFFF</color>
-    <color name="pk_text_primary">#111827</color>
-    <color name="pk_text_secondary">#374151</color>
-    <color name="pk_border">#94A3B8</color>
+    <color name="pk_chip_bg">#F1F5F9</color>
+    <color name="pk_text_primary">#0F172A</color>
+    <color name="pk_text_secondary">#334155</color>
+    <color name="pk_text_muted">#64748B</color>
+    <color name="pk_border">#DCE3EC</color>
 
-    <color name="pk_red_bg">#B71C1C</color>
-    <color name="pk_red_light">#FFEBEE</color>
-    <color name="pk_amber_bg">#E65100</color>
-    <color name="pk_amber_light">#FFF3E0</color>
-    <color name="pk_green_bg">#1B5E20</color>
-    <color name="pk_green_light">#E8F5E9</color>
-    <color name="pk_whatsapp_green">#128C7E</color>
+    <color name="pk_emerald_primary">#0F766E</color>
+    <color name="pk_emerald_light">#ECFDF5</color>
+    <color name="pk_emerald_border">#14B8A6</color>
+
+    <color name="pk_red_bg">#B91C1C</color>
+    <color name="pk_red_light">#FEF2F2</color>
+    <color name="pk_red_border">#EF4444</color>
+
+    <color name="pk_amber_bg">#B45309</color>
+    <color name="pk_amber_light">#FFFBEB</color>
+    <color name="pk_amber_border">#F59E0B</color>
+
+    <color name="pk_green_bg">#0F766E</color>
+    <color name="pk_green_light">#ECFDF5</color>
+    <color name="pk_green_border">#14B8A6</color>
+    <color name="pk_whatsapp_green">#0D9488</color>
 
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>

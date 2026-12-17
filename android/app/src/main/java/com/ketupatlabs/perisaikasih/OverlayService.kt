@@ -1,5 +1,6 @@
 package com.ketupatlabs.perisaikasih
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Notification
@@ -9,6 +10,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
@@ -31,15 +33,19 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.WindowManager
+import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -57,7 +63,8 @@ class OverlayService : Service() {
     private lateinit var windowManager: WindowManager
 
     private var overlayView: View? = null
-    private var btnCheck: TextView? = null
+    private var btnCheck: View? = null
+    private var llScanningPill: LinearLayout? = null
     private var tvScanning: TextView? = null
     private var overlayParams: WindowManager.LayoutParams? = null
 
@@ -87,12 +94,20 @@ class OverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        isServiceRunning = true
+        stateListener?.invoke(true)
         prefs = PrefsManager(this)
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         createNotificationChannel()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP_SHIELD) {
+            releaseCaptureResources()
+            stopSelf()
+            return START_NOT_STICKY
+        }
+
         startForegroundCompat()
 
         if (intent != null) {
@@ -123,11 +138,14 @@ class OverlayService : Service() {
     private fun startForegroundCompat() {
         val notification = buildNotification()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notification,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
-            )
+            var serviceTypes = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO)
+                == PackageManager.PERMISSION_GRANTED
+            ) {
+                serviceTypes = serviceTypes or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+            }
+            startForeground(NOTIFICATION_ID, notification, serviceTypes)
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
@@ -159,7 +177,7 @@ class OverlayService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle(getString(R.string.notification_title))
             .setContentText(getString(R.string.notification_text))
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(R.drawable.ic_shield)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
             .build()
@@ -216,8 +234,9 @@ class OverlayService : Service() {
     @SuppressLint("ClickableViewAccessibility", "InflateParams")
     private fun showFloatingOverlay() {
         val view = LayoutInflater.from(this).inflate(R.layout.overlay_shield, null)
-        val checkButton = view.findViewById<TextView>(R.id.btnCheck)
-        val scanningPill = view.findViewById<TextView>(R.id.tvScanning)
+        val checkButton = view.findViewById<View>(R.id.btnCheck)
+        val scanningContainer = view.findViewById<LinearLayout>(R.id.llScanningPill)
+        val scanningText = view.findViewById<TextView>(R.id.tvScanning)
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -277,7 +296,8 @@ class OverlayService : Service() {
 
         overlayView = view
         btnCheck = checkButton
-        tvScanning = scanningPill
+        llScanningPill = scanningContainer
+        tvScanning = scanningText
         overlayParams = params
         windowManager.addView(view, params)
     }
@@ -295,17 +315,17 @@ class OverlayService : Service() {
         }
 
         isScanning = true
-        Toast.makeText(this, "Mengimbas skrin... / Scanning screen...", Toast.LENGTH_SHORT).show()
 
         serviceScope.launch {
+            var audioFile: File? = null
             try {
-                // 1. Arm capture after 200ms and hide floating button to trigger a clean frame
+                // 1. Arm capture after 200ms and hide floating button to capture a clean frame
                 val deferred = CompletableDeferred<Bitmap?>()
                 allowFrameCaptureAfterMs = System.currentTimeMillis() + 200L
                 captureDeferred = deferred
 
                 btnCheck?.visibility = View.GONE
-                tvScanning?.visibility = View.GONE
+                llScanningPill?.visibility = View.GONE
                 delay(200L)
 
                 // 2. Wait for the fresh frame from ImageReader (with fallback poll)
@@ -315,7 +335,6 @@ class OverlayService : Service() {
                 captureDeferred = null
 
                 if (rawBitmap == null) {
-                    // Fallback: poll acquireLatestImage() directly in case listener missed a frame
                     rawBitmap = pollLatestImageFallback()
                 }
 
@@ -329,13 +348,20 @@ class OverlayService : Service() {
                     return@launch
                 }
 
-                // Show scanning indicator now that the screen frame is captured
-                tvScanning?.text = if (prefs.language == PrefsManager.LANG_EN) {
-                    "Scanning..."
-                } else {
-                    "Memeriksa..."
+                val isEn = prefs.language == PrefsManager.LANG_EN
+                val hasAudioPerm = ContextCompat.checkSelfPermission(
+                    this@OverlayService,
+                    Manifest.permission.RECORD_AUDIO
+                ) == PackageManager.PERMISSION_GRANTED
+                val shouldRecordAudio = prefs.audioCaptureEnabled && hasAudioPerm
+
+                tvScanning?.text = when {
+                    shouldRecordAudio && isEn -> "Listening & Redacting..."
+                    shouldRecordAudio -> "Mendengar & Menapis..."
+                    isEn -> "Redacting PII..."
+                    else -> "Menapis Maklumat..."
                 }
-                tvScanning?.visibility = View.VISIBLE
+                llScanningPill?.visibility = View.VISIBLE
 
                 val scaledBitmap = withContext(Dispatchers.Default) {
                     scaleBitmapMaxDimension(rawBitmap, MAX_IMAGE_DIMENSION).also { scaled ->
@@ -345,23 +371,56 @@ class OverlayService : Service() {
                     }
                 }
 
-                // 3. On-device ML Kit PII Redaction
-                val redactedBitmap = PiiRedactor.redact(scaledBitmap)
-
-                // 4. Compress redacted Bitmap to JPEG (quality = 75) & upload
-                val jpegFile = withContext(Dispatchers.IO) {
-                    saveBitmapToCache(redactedBitmap)
+                // 3. Run on-device ML Kit PII Redaction and short audio capture concurrently
+                val redactionResult: RedactionResult
+                coroutineScope {
+                    val redactionDeferred = async {
+                        PiiRedactor.redactWithStats(scaledBitmap)
+                    }
+                    val audioDeferred = async {
+                        if (shouldRecordAudio) {
+                            AudioClipRecorder.recordSnippet(
+                                context = this@OverlayService,
+                                mediaProjection = mediaProjection,
+                                cacheDir = cacheDir
+                            )
+                        } else {
+                            null
+                        }
+                    }
+                    redactionResult = redactionDeferred.await()
+                    audioFile = audioDeferred.await()
                 }
-                redactedBitmap.recycle()
+
+                // 4. Compress redacted Bitmap to JPEG & upload image + optional audio
+                tvScanning?.text = if (isEn) "Analyzing..." else "Menganalisis..."
+                val jpegFile = withContext(Dispatchers.IO) {
+                    saveBitmapToCache(redactionResult.bitmap)
+                }
+                redactionResult.bitmap.recycle()
 
                 val apiResult = ApiClient.analyzeScreen(
                     baseUrl = prefs.backendUrl,
                     imageFile = jpegFile,
+                    audioFile = audioFile,
                     sourceApp = "screen_capture",
                     language = prefs.language,
                     deviceId = "android_senior_demo",
                     useMock = false
                 )
+
+                apiResult.onSuccess { json ->
+                    try {
+                        val parsed = ScamAnalysisResult.fromJson(json)
+                        prefs.recordAnalysisOutcome(
+                            riskLevel = parsed.riskLevel,
+                            scamCategory = parsed.scamCategory,
+                            piiRedactedCount = redactionResult.redactedCount
+                        )
+                    } catch (parseErr: Exception) {
+                        Log.w(TAG, "Skipping analytics update due to invalid JSON", parseErr)
+                    }
+                }
 
                 val payloadJson = apiResult.getOrElse { error ->
                     val errDetail = error.localizedMessage ?: "Network error"
@@ -374,6 +433,8 @@ class OverlayService : Service() {
                     flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
                     putExtra(ResultActivity.EXTRA_RESULT_JSON, payloadJson)
                     putExtra(ResultActivity.EXTRA_IMAGE_URI, Uri.fromFile(jpegFile).toString())
+                    putExtra(ResultActivity.EXTRA_REDACTED_COUNT, redactionResult.redactedCount)
+                    putExtra(ResultActivity.EXTRA_AUDIO_INCLUDED, audioFile != null)
                 }
                 startActivity(resultIntent)
             } catch (e: Exception) {
@@ -385,8 +446,9 @@ class OverlayService : Service() {
                     Toast.LENGTH_LONG
                 ).show()
             } finally {
+                audioFile?.delete()
                 captureDeferred = null
-                tvScanning?.visibility = View.GONE
+                llScanningPill?.visibility = View.GONE
                 btnCheck?.visibility = View.VISIBLE
                 isScanning = false
             }
@@ -484,6 +546,8 @@ class OverlayService : Service() {
 
     override fun onDestroy() {
         super.onDestroy()
+        isServiceRunning = false
+        stateListener?.invoke(false)
         serviceScope.cancel()
         overlayView?.let {
             if (it.isAttachedToWindow) {
@@ -498,6 +562,28 @@ class OverlayService : Service() {
         private const val TAG = "OverlayService"
         const val EXTRA_RESULT_CODE = "extra_result_code"
         const val EXTRA_RESULT_DATA = "extra_result_data"
+        const val ACTION_STOP_SHIELD = "com.ketupatlabs.perisaikasih.ACTION_STOP_SHIELD"
+
+        @Volatile
+        var isServiceRunning: Boolean = false
+            private set
+
+        @Volatile
+        var stateListener: ((Boolean) -> Unit)? = null
+
+        fun stopShield(context: Context) {
+            context.stopService(Intent(context, OverlayService::class.java))
+        }
+
+        fun clearCachedCaptures(cacheDir: File) {
+            cacheDir.listFiles()?.forEach { file ->
+                if (file.name.startsWith("redacted_capture_") ||
+                    file.name.startsWith("audio_capture_")
+                ) {
+                    file.delete()
+                }
+            }
+        }
 
         private const val CHANNEL_ID = "perisai_kasih_shield"
         private const val NOTIFICATION_ID = 1001

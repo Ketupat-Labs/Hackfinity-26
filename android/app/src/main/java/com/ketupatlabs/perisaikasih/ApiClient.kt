@@ -2,20 +2,28 @@ package com.ketupatlabs.perisaikasih
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import okhttp3.FormBody
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.asRequestBody
+import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
+
+data class ServerHealth(
+    val online: Boolean,
+    val aiEnabled: Boolean,
+    val activeSessions: Int
+)
 
 object ApiClient {
 
     private val client: OkHttpClient by lazy {
         OkHttpClient.Builder()
-            .connectTimeout(30, TimeUnit.SECONDS)
+            .connectTimeout(20, TimeUnit.SECONDS)
             .readTimeout(45, TimeUnit.SECONDS)
             .writeTimeout(45, TimeUnit.SECONDS)
             .build()
@@ -24,21 +32,20 @@ object ApiClient {
     suspend fun analyzeScreen(
         baseUrl: String,
         imageFile: File,
+        audioFile: File? = null,
         sourceApp: String,
         language: String,
         deviceId: String = "android_senior_demo",
         useMock: Boolean = false
     ): Result<String> = withContext(Dispatchers.IO) {
         try {
-            val cleanBaseUrl = baseUrl.trim().trimEnd('/')
-            if (cleanBaseUrl.isEmpty() || !cleanBaseUrl.startsWith("http")) {
-                return@withContext Result.failure(
+            val cleanBaseUrl = normalizeUrl(baseUrl)
+                ?: return@withContext Result.failure(
                     IllegalArgumentException("Invalid backend URL: $baseUrl")
                 )
-            }
 
             val mediaTypeJpeg = "image/jpeg".toMediaType()
-            val requestBody = MultipartBody.Builder()
+            val bodyBuilder = MultipartBody.Builder()
                 .setType(MultipartBody.FORM)
                 .addFormDataPart(
                     "image",
@@ -49,11 +56,19 @@ object ApiClient {
                 .addFormDataPart("language", language)
                 .addFormDataPart("device_id", deviceId)
                 .addFormDataPart("use_mock", useMock.toString())
-                .build()
+
+            if (audioFile != null && audioFile.exists() && audioFile.length() > 44) {
+                val mediaTypeWav = "audio/wav".toMediaType()
+                bodyBuilder.addFormDataPart(
+                    "audio",
+                    audioFile.name,
+                    audioFile.asRequestBody(mediaTypeWav)
+                )
+            }
 
             val request = Request.Builder()
                 .url("$cleanBaseUrl/analyze")
-                .post(requestBody)
+                .post(bodyBuilder.build())
                 .build()
 
             client.newCall(request).execute().use { response ->
@@ -71,5 +86,67 @@ object ApiClient {
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    suspend fun checkHealth(baseUrl: String): Result<ServerHealth> = withContext(Dispatchers.IO) {
+        try {
+            val cleanBaseUrl = normalizeUrl(baseUrl)
+                ?: return@withContext Result.failure(IllegalArgumentException("Invalid backend URL"))
+
+            val request = Request.Builder()
+                .url("$cleanBaseUrl/")
+                .get()
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful) {
+                    return@withContext Result.failure(IOException("HTTP ${response.code}"))
+                }
+                val json = JSONObject(body)
+                Result.success(
+                    ServerHealth(
+                        online = json.optString("status") == "online",
+                        aiEnabled = json.optBoolean("ai_enabled", false),
+                        activeSessions = json.optInt("active_sessions", 0)
+                    )
+                )
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    suspend fun resetSession(
+        baseUrl: String,
+        deviceId: String = "android_senior_demo"
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        try {
+            val cleanBaseUrl = normalizeUrl(baseUrl)
+                ?: return@withContext Result.failure(IllegalArgumentException("Invalid backend URL"))
+
+            val formBody = FormBody.Builder()
+                .add("device_id", deviceId)
+                .build()
+
+            val request = Request.Builder()
+                .url("$cleanBaseUrl/reset-session")
+                .post(formBody)
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return@withContext Result.failure(IOException("HTTP ${response.code}"))
+                }
+                Result.success(Unit)
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private fun normalizeUrl(baseUrl: String): String? {
+        val clean = baseUrl.trim().trimEnd('/')
+        return if (clean.isEmpty() || !clean.startsWith("http")) null else clean
     }
 }
