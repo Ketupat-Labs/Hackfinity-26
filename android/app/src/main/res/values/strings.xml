@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">PerisaiKasih</string>
+    <string name="notification_channel_name">PerisaiKasih Shield</string>
+    <string name="notification_channel_desc">Protects your screen from scams and deepfakes</string>
+    <string name="notification_title">PerisaiKasih Shield Active</string>
+    <string name="notification_text">Tap the floating SEMAK button anytime to check a message.</string>
+</resources>
