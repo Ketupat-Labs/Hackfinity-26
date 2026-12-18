@@ -124,6 +124,52 @@ object ApiClient {
         }
     }
 
+    /** AI-generated / deepfake photo check. Fails (instead of returning a canned verdict) when AI is unavailable. */
+    suspend fun analyzePhoto(
+        baseUrl: String,
+        imageFile: File,
+        sourceApp: String,
+        language: String,
+        deviceId: String = "android_senior_demo"
+    ): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val cleanBaseUrl = normalizeUrl(baseUrl)
+                ?: return@withContext Result.failure(IllegalArgumentException("Invalid backend URL"))
+
+            val body = MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("image", imageFile.name, imageFile.asRequestBody("image/jpeg".toMediaType()))
+                .addFormDataPart("source_app", sourceApp)
+                .addFormDataPart("language", language)
+                .addFormDataPart("device_id", deviceId)
+                .build()
+
+            val request = Request.Builder()
+                .url("$cleanBaseUrl/analyze-image")
+                .post(body)
+                .build()
+
+            photoClient.newCall(request).execute().use { response ->
+                val text = response.body?.string().orEmpty()
+                if (!response.isSuccessful || text.isBlank()) {
+                    return@withContext Result.failure(
+                        IOException(if (response.code == 503) "AI checker is not configured" else "HTTP ${response.code}")
+                    )
+                }
+                Result.success(text)
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private val photoClient: OkHttpClient by lazy {
+        client.newBuilder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(40, TimeUnit.SECONDS)
+            .build()
+    }
+
     private val textClient: OkHttpClient by lazy {
         client.newBuilder()
             .connectTimeout(4, TimeUnit.SECONDS)

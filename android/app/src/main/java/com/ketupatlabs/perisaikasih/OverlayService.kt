@@ -25,8 +25,10 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.util.DisplayMetrics
 import android.util.Log
+import android.view.ContextThemeWrapper
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -68,6 +70,14 @@ class OverlayService : Service() {
     private var tvScanning: TextView? = null
     private var overlayParams: WindowManager.LayoutParams? = null
 
+    // Popup menu opened by tapping the shield: "Check this chat" / "Scan photo for AI"
+    private var shieldMenuView: View? = null
+
+    // Full-screen popup: "AI Photo Scan" animation, then the verdict card
+    private var aiScanView: View? = null
+    private var aiScanAnimator: AiScanAnimator? = null
+    private var photoVerdictCard: PhotoVerdictCard? = null
+
     private var mediaProjection: MediaProjection? = null
     private var virtualDisplay: VirtualDisplay? = null
     private var imageReader: ImageReader? = null
@@ -79,6 +89,10 @@ class OverlayService : Service() {
     private var captureDeferred: CompletableDeferred<Bitmap?>? = null
     @Volatile
     private var allowFrameCaptureAfterMs: Long = 0L
+
+    // Most recent frame, kept so a scan still works when no new frame arrives
+    // (e.g. "Share one app" mode: hiding our shield doesn't change the shared app's picture).
+    private var latestImage: Image? = null
 
     private val projectionCallback = object : MediaProjection.Callback() {
         override fun onStop() {
@@ -213,8 +227,9 @@ class OverlayService : Service() {
                     img.close()
                 }
             } else {
-                // Drain buffer so SurfaceFlinger never stalls
-                img.close()
+                // Keep only the newest frame (older ones are released so SurfaceFlinger never stalls)
+                latestImage?.close()
+                latestImage = img
             }
         }, handler)
 
@@ -285,7 +300,7 @@ class OverlayService : Service() {
 
                 MotionEvent.ACTION_UP -> {
                     if (!isDragging) {
-                        onCheckTapped()
+                        showShieldMenu()
                     }
                     true
                 }
@@ -302,49 +317,211 @@ class OverlayService : Service() {
         windowManager.addView(view, params)
     }
 
-    private fun onCheckTapped() {
+    /** Popup shown when the shield is tapped: pick a scam check of the chat, or an AI photo scan. */
+    @SuppressLint("InflateParams")
+    private fun showShieldMenu() {
         if (isScanning) return
-        if (mediaProjection == null || imageReader == null) {
-            val msg = if (prefs.language == PrefsManager.LANG_EN) {
-                "Screen capture is not ready. Please restart ScamGuard from the app."
-            } else {
-                "Rakaman skrin belum bersedia. Sila aktifkan semula dari aplikasi."
-            }
-            Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
-            return
+        removeShieldMenu()
+        val isEn = prefs.language == PrefsManager.LANG_EN
+        // A Service has no app theme; Material components (MaterialCardView) need one to inflate.
+        val themed = ContextThemeWrapper(this, R.style.Theme_PerisaiKasih)
+        val view = LayoutInflater.from(themed).inflate(R.layout.overlay_shield_menu, null)
+
+        fun setText(id: Int, value: String) {
+            view.findViewById<TextView>(id).text = value
         }
+        setText(R.id.tvPopupSource, if (isEn) "On-screen check" else "Semakan skrin")
+        setText(R.id.tvShieldMenuSubtitle, if (isEn) "What would you like me to check?" else "Apa yang anda mahu saya semak?")
+        setText(R.id.tvOptCheckChatTitle, if (isEn) "Check this chat" else "Semak chat ini")
+        setText(
+            R.id.tvOptCheckChatDesc,
+            if (isEn) "Scam messages, links & calls on screen" else "Mesej, pautan & panggilan penipuan di skrin"
+        )
+        setText(R.id.tvOptScanPhotoTitle, if (isEn) "Scan photo for AI" else "Imbas foto AI")
+        setText(
+            R.id.tvOptScanPhotoDesc,
+            if (isEn) "Is this face real, or made by AI?" else "Adakah wajah ini asli, atau dibuat oleh AI?"
+        )
+        setText(
+            R.id.tvShieldMenuPrivacy,
+            if (isEn) "Your IC, bank numbers & OTP are hidden before anything leaves your phone."
+            else "IC, nombor bank & OTP anda disembunyikan sebelum apa-apa keluar dari telefon."
+        )
+
+        view.findViewById<View>(R.id.flShieldMenuScrim).setOnClickListener { removeShieldMenu() }
+        view.findViewById<View>(R.id.btnShieldMenuClose).setOnClickListener { removeShieldMenu() }
+        view.findViewById<View>(R.id.optCheckChat).setOnClickListener {
+            removeShieldMenu()
+            onCheckTapped()
+        }
+        view.findViewById<View>(R.id.optScanPhoto).setOnClickListener {
+            removeShieldMenu()
+            onScanPhotoTapped()
+        }
+
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        )
+        windowManager.addView(view, params)
+        shieldMenuView = view
+    }
+
+    private fun removeShieldMenu() {
+        shieldMenuView?.let { if (it.isAttachedToWindow) windowManager.removeView(it) }
+        shieldMenuView = null
+    }
+
+    private fun ensureCaptureReady(): Boolean {
+        if (mediaProjection != null && imageReader != null) return true
+        val msg = if (prefs.language == PrefsManager.LANG_EN) {
+            "Screen capture is not ready. Please restart ScamGuard from the app."
+        } else {
+            "Rakaman skrin belum bersedia. Sila aktifkan semula dari aplikasi."
+        }
+        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+        return false
+    }
+
+    /**
+     * Hides ScamGuard's own floating views, waits for a fresh frame and returns it (or null).
+     * Callers must call [restoreOverlayViews] when done.
+     */
+    private suspend fun captureCleanFrame(): Bitmap? {
+        val deferred = CompletableDeferred<Bitmap?>()
+        allowFrameCaptureAfterMs = System.currentTimeMillis() + 200L
+        captureDeferred = deferred
+
+        btnCheck?.visibility = View.GONE
+        llScanningPill?.visibility = View.GONE
+        delay(200L)
+
+        val frame = withTimeoutOrNull(1200L) { deferred.await() }
+        captureDeferred = null
+        return frame ?: pollLatestImageFallback()
+    }
+
+    private fun restoreOverlayViews() {
+        llScanningPill?.visibility = View.GONE
+        btnCheck?.visibility = View.VISIBLE
+    }
+
+    private fun showCaptureError() {
+        val err = if (prefs.language == PrefsManager.LANG_EN) {
+            "Unable to capture screen frame."
+        } else {
+            "Gagal merakam skrin."
+        }
+        Toast.makeText(this, err, Toast.LENGTH_LONG).show()
+    }
+
+    /** "Scan photo for AI": is the photo on screen AI-generated or manipulated? */
+    private fun onScanPhotoTapped() {
+        if (isScanning || !ensureCaptureReady()) return
+        isScanning = true
+        val isEn = prefs.language == PrefsManager.LANG_EN
+
+        serviceScope.launch {
+            try {
+                val rawBitmap = captureCleanFrame() ?: run {
+                    showCaptureError()
+                    return@launch
+                }
+                val scaled = withContext(Dispatchers.Default) {
+                    scaleBitmapMaxDimension(rawBitmap, MAX_PHOTO_DIMENSION).also {
+                        if (it !== rawBitmap) rawBitmap.recycle()
+                    }
+                }
+                val startedAt = SystemClock.elapsedRealtime()
+                // Show the scan on a copy: on-device redaction draws onto the analysed bitmap.
+                val preview = scaled.copy(Bitmap.Config.ARGB_8888, false)
+                val animator = showAiScanOverlay(preview, isEn)
+
+                val outcome = PhotoScanActivity.analyzeBitmap(
+                    context = this@OverlayService,
+                    prefs = prefs,
+                    bitmap = scaled,
+                    aiLabel = null, // a screen capture has no file metadata
+                    sourceApp = PhotoScanActivity.sourceLabel(isEn)
+                )
+
+                delay((AiScanAnimator.MIN_SCAN_MS - (SystemClock.elapsedRealtime() - startedAt)).coerceAtLeast(0))
+                animator.complete()
+                delay(AiScanAnimator.DONE_HOLD_MS)
+                showPhotoVerdict(outcome, preview)
+            } catch (e: Exception) {
+                Log.e(TAG, "Error during photo check", e)
+                removeAiScanOverlay()
+                Toast.makeText(
+                    this@OverlayService,
+                    "Error: ${e.localizedMessage ?: "Unexpected error"}",
+                    Toast.LENGTH_LONG
+                ).show()
+            } finally {
+                restoreOverlayViews()
+                isScanning = false
+            }
+        }
+    }
+
+    /** Turns the scan popup into the verdict popup; it stays until the user closes it. */
+    private fun showPhotoVerdict(outcome: PhotoScanActivity.PhotoScanOutcome, preview: Bitmap) {
+        val view = aiScanView ?: return
+        aiScanAnimator?.stop()
+        aiScanAnimator = null
+        val themed = ContextThemeWrapper(this, R.style.Theme_PerisaiKasih)
+        photoVerdictCard = PhotoVerdictCard(themed, view, prefs).also {
+            it.show(outcome, preview) { removeAiScanOverlay() }
+        }
+        view.findViewById<View>(R.id.flAiScanScrim).setOnClickListener { removeAiScanOverlay() }
+    }
+
+    @SuppressLint("InflateParams")
+    private fun showAiScanOverlay(preview: Bitmap, isEn: Boolean): AiScanAnimator {
+        removeAiScanOverlay()
+        // A Service has no app theme; Material components (MaterialCardView) need one to inflate.
+        val themed = ContextThemeWrapper(this, R.style.Theme_PerisaiKasih)
+        val view = LayoutInflater.from(themed).inflate(R.layout.overlay_ai_scan, null)
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+            PixelFormat.TRANSLUCENT
+        )
+        windowManager.addView(view, params)
+        aiScanView = view
+        return AiScanAnimator(view, isEn).also {
+            aiScanAnimator = it
+            it.start(preview)
+        }
+    }
+
+    private fun removeAiScanOverlay() {
+        aiScanAnimator?.stop()
+        aiScanAnimator = null
+        photoVerdictCard?.release()
+        photoVerdictCard = null
+        aiScanView?.let { if (it.isAttachedToWindow) windowManager.removeView(it) }
+        aiScanView = null
+    }
+
+    private fun onCheckTapped() {
+        if (isScanning || !ensureCaptureReady()) return
 
         isScanning = true
 
         serviceScope.launch {
             var audioFile: File? = null
             try {
-                // 1. Arm capture after 200ms and hide floating button to capture a clean frame
-                val deferred = CompletableDeferred<Bitmap?>()
-                allowFrameCaptureAfterMs = System.currentTimeMillis() + 200L
-                captureDeferred = deferred
-
-                btnCheck?.visibility = View.GONE
-                llScanningPill?.visibility = View.GONE
-                delay(200L)
-
-                // 2. Wait for the fresh frame from ImageReader (with fallback poll)
-                var rawBitmap = withTimeoutOrNull(1200L) {
-                    deferred.await()
-                }
-                captureDeferred = null
-
-                if (rawBitmap == null) {
-                    rawBitmap = pollLatestImageFallback()
-                }
-
-                if (rawBitmap == null) {
-                    val err = if (prefs.language == PrefsManager.LANG_EN) {
-                        "Unable to capture screen frame."
-                    } else {
-                        "Gagal merakam skrin."
-                    }
-                    Toast.makeText(this@OverlayService, err, Toast.LENGTH_LONG).show()
+                // 1-2. Hide our floating views and grab a clean frame
+                val rawBitmap = captureCleanFrame() ?: run {
+                    showCaptureError()
                     return@launch
                 }
 
@@ -451,8 +628,7 @@ class OverlayService : Service() {
             } finally {
                 audioFile?.delete()
                 captureDeferred = null
-                llScanningPill?.visibility = View.GONE
-                btnCheck?.visibility = View.VISIBLE
+                restoreOverlayViews()
                 isScanning = false
             }
         }
@@ -460,6 +636,18 @@ class OverlayService : Service() {
 
     private suspend fun pollLatestImageFallback(): Bitmap? {
         val reader = imageReader ?: return null
+        // No fresh frame came in: use the newest frame we already have, if any.
+        latestImage?.let { cached ->
+            latestImage = null
+            return try {
+                withContext(Dispatchers.Default) { imageToBitmap(cached, captureWidth, captureHeight) }
+            } catch (e: Exception) {
+                Log.w(TAG, "Cached frame unusable", e)
+                null
+            } finally {
+                cached.close()
+            }
+        }
         repeat(6) {
             val img = try {
                 reader.acquireLatestImage()
@@ -538,6 +726,8 @@ class OverlayService : Service() {
     }
 
     private fun releaseCaptureResources() {
+        latestImage?.close()
+        latestImage = null
         virtualDisplay?.release()
         virtualDisplay = null
         imageReader?.close()
@@ -558,6 +748,8 @@ class OverlayService : Service() {
             }
         }
         overlayView = null
+        removeShieldMenu()
+        removeAiScanOverlay()
         releaseCaptureResources()
     }
 
@@ -591,6 +783,7 @@ class OverlayService : Service() {
         private const val CHANNEL_ID = "perisai_kasih_shield"
         private const val NOTIFICATION_ID = 1001
         private const val MAX_IMAGE_DIMENSION = 1024
+        private const val MAX_PHOTO_DIMENSION = 1536
         private const val JPEG_QUALITY = 75
     }
 }

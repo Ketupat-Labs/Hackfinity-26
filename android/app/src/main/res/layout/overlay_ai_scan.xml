@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Popup shown over any app after "Scan photo for AI" in the shield menu:
+     first the "AI Photo Scan" animation card, then the verdict card in the same window. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/flAiScanScrim"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#8C000000"
+    android:paddingHorizontal="20dp"
+    android:paddingVertical="36dp">
+
+    <include
+        android:id="@+id/aiScanCard"
+        layout="@layout/view_ai_scan_card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center" />
+
+    <include
+        android:id="@+id/photoVerdictCard"
+        layout="@layout/view_photo_verdict_card"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:visibility="gone" />
+</FrameLayout>

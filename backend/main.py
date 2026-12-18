@@ -269,3 +269,94 @@ def analyze_text(
             continue
 
     raise HTTPException(status_code=502, detail=last_error or "All model candidates failed")
+
+
+IMAGE_SYSTEM_PROMPT = """
+You are a digital image forensics expert helping elderly users in Malaysia decide whether a photo is a
+real camera photo or AI-generated / manipulated (deepfake, face swap, edited). The image may be a
+screenshot of a gallery or chat app: focus on the main photo and ignore app buttons, status bars and
+black 'REDACTED' boxes (those were added on the phone for privacy).
+
+Look for concrete visual evidence, for example:
+- Skin that is waxy, airbrushed or plastic; pores and hair strands that blur or repeat
+- Malformed or asymmetric eyes, pupils, eye reflections, ears, earrings, teeth, hands or fingers
+- Hair, glasses or clothing melting into the background; warped or impossible background geometry
+- Garbled or nonsense text, logos or signs
+- Inconsistent lighting, shadows or reflections; studio-perfect 'too good to be true' portraits
+- Face-swap seams, colour mismatch between face and neck, GAN / diffusion artefacts
+Also consider scam use: stolen or AI 'perfect' profile photos for love scams, fake celebrity
+endorsements, fake documents or receipts.
+
+Return ONLY valid JSON with this exact schema:
+{
+  "risk_level": "RED" | "AMBER" | "GREEN",
+  "confidence_score": 0.0,
+  "scam_category": "Short verdict, e.g. 'AI-Generated Face', 'Edited / Manipulated Photo', 'Likely Real Photo'",
+  "red_flags": ["Specific visual evidence you actually observed (max 5)"],
+  "deepfake_detected": false,
+  "deepfake_notes": "One sentence summary of the authenticity assessment",
+  "cross_app_escalation": false,
+  "spoken_warning": "Warm, simple 1-2 sentence advice in the requested language (e.g. do not trust this person's photo, ask for a live video call, check with family).",
+  "family_alert_message": "Clear summary ready to forward to a family member."
+}
+Use RED + deepfake_detected=true when the photo is likely AI-generated or manipulated, AMBER when unsure,
+GREEN when it looks like a genuine camera photo. For GREEN, red_flags lists what you checked.
+"""
+
+
+@app.post("/analyze-image")
+async def analyze_image(
+    image: UploadFile = File(...),
+    source_app: str = Form("photo"),
+    language: str = Form("ms"),
+    device_id: str = Form("default_elder_device"),
+):
+    """AI-generated / deepfake photo check used by the 'Check photo' tab and Share -> Check photo.
+
+    Returns 503 when AI is unavailable so the app shows an honest 'could not verify' result
+    (plus its on-device AI-label check) instead of a canned verdict.
+    """
+    if not client:
+        raise HTTPException(status_code=503, detail="AI not configured")
+
+    start_time = time.time()
+    last_error = None
+    img_bytes = await image.read()
+    try:
+        pil_img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid image")
+    pil_img.thumbnail((1536, 1536))
+    buf = io.BytesIO()
+    pil_img.save(buf, format="JPEG", quality=90)
+    img_part = types.Part.from_bytes(data=buf.getvalue(), mime_type="image/jpeg")
+
+    user_prompt = (
+        f"Source: {source_app}\n"
+        f"Target output language: {'Bahasa Melayu' if language == 'ms' else 'English'}.\n"
+        "Is the main photo real or AI-generated / manipulated? Return strict JSON."
+    )
+
+    for model_name in MODEL_CANDIDATES:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=[IMAGE_SYSTEM_PROMPT, user_prompt, img_part],
+                config=types.GenerateContentConfig(response_mime_type="application/json"),
+            )
+            result = json.loads(response.text)
+            result["model_used"] = model_name
+            result["latency_ms"] = int((time.time() - start_time) * 1000)
+            SESSION_HISTORY.setdefault(device_id, []).append(
+                {
+                    "app": source_app,
+                    "risk": result.get("risk_level"),
+                    "category": result.get("scam_category"),
+                }
+            )
+            return result
+        except Exception as model_err:
+            last_error = f"{model_name}: {model_err}"
+            continue
+
+    raise HTTPException(status_code=502, detail=last_error or "All model candidates failed")
