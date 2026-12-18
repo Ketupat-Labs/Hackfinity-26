@@ -297,7 +297,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
                         android:lineSpacingMultiplier="1.2"
-                        android:text="Jika dimatikan, PerisaiKasih hanya menyemak paparan skrin sahaja."
+                        android:text="Jika dimatikan, ScamGuard hanya menyemak paparan skrin sahaja."
                         android:textColor="@color/pk_text_secondary"
                         android:textSize="14sp" />
                 </LinearLayout>

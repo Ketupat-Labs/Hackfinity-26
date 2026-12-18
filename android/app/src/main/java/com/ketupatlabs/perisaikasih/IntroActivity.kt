@@ -130,7 +130,7 @@ class IntroActivity : AppCompatActivity() {
                     badge = "2 / 4",
                     iconRes = R.drawable.ic_lock,
                     title = "On-Device Privacy First",
-                    body = "Before any screen check is analyzed, PerisaiKasih automatically blacks out bank account numbers, IC/NRIC, and OTP codes on your phone.",
+                    body = "Before any screen check is analyzed, ScamGuard automatically blacks out bank account numbers, IC/NRIC, and OTP codes on your phone.",
                     highlight = "Private numbers are masked locally before leaving device"
                 ),
                 IntroSlide(
@@ -161,7 +161,7 @@ class IntroActivity : AppCompatActivity() {
                     badge = "2 / 4",
                     iconRes = R.drawable.ic_lock,
                     title = "Privasi Diutamakan di Telefon",
-                    body = "Sebelum skrin disemak, PerisaiKasih memadam nombor akaun bank, nombor IC/NRIC, dan kod OTP secara automatik di telefon anda.",
+                    body = "Sebelum skrin disemak, ScamGuard memadam nombor akaun bank, nombor IC/NRIC, dan kod OTP secara automatik di telefon anda.",
                     highlight = "Maklumat sulit ditapis di telefon sebelum dihantar"
                 ),
                 IntroSlide(

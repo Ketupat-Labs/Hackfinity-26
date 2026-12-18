@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Two overlapping speech bubbles -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF7A59"
+        android:pathData="M48,34h22a10,10 0,0 1,10 10v12a10,10 0,0 1,-10 10h-2v8l-9,-8h-11a10,10 0,0 1,-10 -10v-12a10,10 0,0 1,10 -10z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M36,42h22a10,10 0,0 1,10 10v12a10,10 0,0 1,-10 10h-11l-9,8v-8h-2a10,10 0,0 1,-10 -10v-12a10,10 0,0 1,10 -10z" />
+    <path
+        android:fillColor="#3B2F8F"
+        android:pathData="M37,58m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0M47,58m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0M57,58m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0" />
+</vector>

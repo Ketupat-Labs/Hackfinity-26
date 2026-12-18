@@ -156,7 +156,7 @@
                         android:id="@+id/tvWarningHeader"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="Nasihat PerisaiKasih"
+                        android:text="Nasihat ScamGuard"
                         android:textColor="@color/pk_navy_primary"
                         android:textSize="21sp"
                         android:textStyle="bold" />

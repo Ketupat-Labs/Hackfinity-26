@@ -50,6 +50,36 @@
             android:windowSoftInputMode="adjustResize" />
 
         <activity
+            android:name=".DemoChatActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ScanHistoryActivity"
+            android:exported="false" />
+
+        <!-- "Scan message" popup that opens on top of Messages, Gmail, Phone, etc. -->
+        <activity
+            android:name=".TextScanActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:label="@string/scan_message_action"
+            android:taskAffinity=""
+            android:theme="@style/Theme.PerisaiKasih.Popup">
+            <!-- Text-selection toolbar: select text > ⋮ > Scan message -->
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <!-- Share sheet: long-press a message > Share > Scan message -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <activity
             android:name=".ResultActivity"
             android:exported="false"
             android:launchMode="singleTop"

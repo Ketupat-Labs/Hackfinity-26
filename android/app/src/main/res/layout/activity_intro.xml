@@ -23,7 +23,7 @@
             android:layout_width="28dp"
             android:layout_height="28dp"
             android:layout_marginEnd="10dp"
-            android:contentDescription="PerisaiKasih Logo"
+            android:contentDescription="ScamGuard Logo"
             android:src="@drawable/ic_shield"
             app:tint="@color/white" />
 
@@ -32,7 +32,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="PerisaiKasih"
+            android:text="ScamGuard"
             android:textColor="@color/white"
             android:textSize="22sp"
             android:textStyle="bold" />

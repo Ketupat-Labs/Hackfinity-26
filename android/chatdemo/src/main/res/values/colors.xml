@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="kc_primary">#3B2F8F</color>
+    <color name="kc_primary_dark">#2A2168</color>
+    <color name="kc_accent">#FF7A59</color>
+    <color name="kc_bg">#F4F2FB</color>
+    <color name="kc_card">#FFFFFF</color>
+    <color name="kc_bubble_in">#FFFFFF</color>
+    <color name="kc_bubble_out">#E4DEFF</color>
+    <color name="kc_text">#1E1B2E</color>
+    <color name="kc_text_muted">#6E6987</color>
+    <color name="kc_divider">#E3DFF0</color>
+    <color name="kc_hint_bg">#FFF1EC</color>
+</resources>

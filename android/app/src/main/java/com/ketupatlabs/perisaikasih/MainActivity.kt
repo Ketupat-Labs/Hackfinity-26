@@ -2,6 +2,7 @@ package com.ketupatlabs.perisaikasih
 
 import android.Manifest
 import android.app.Activity
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -46,9 +47,9 @@ class MainActivity : AppCompatActivity() {
     ) { granted ->
         if (!granted) {
             val msg = if (prefs.language == PrefsManager.LANG_EN) {
-                "Audio permission skipped — PerisaiKasih will scan screen visuals only."
+                "Audio permission skipped — ScamGuard will scan screen visuals only."
             } else {
-                "Kebenaran audio dilangkau — PerisaiKasih akan imbas paparan skrin sahaja."
+                "Kebenaran audio dilangkau — ScamGuard akan imbas paparan skrin sahaja."
             }
             Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
         }
@@ -67,9 +68,9 @@ class MainActivity : AppCompatActivity() {
             ContextCompat.startForegroundService(this, serviceIntent)
             refreshDashboard()
             val msg = if (prefs.language == PrefsManager.LANG_EN) {
-                "PerisaiKasih Shield is active!"
+                "ScamGuard Shield is active!"
             } else {
-                "PerisaiKasih aktif!"
+                "ScamGuard aktif!"
             }
             Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
         } else {
@@ -132,6 +133,16 @@ class MainActivity : AppCompatActivity() {
             startActivity(intent)
         }
 
+        binding.btnScanClipboard.setOnClickListener { scanClipboard() }
+        binding.btnViewHistory.setOnClickListener {
+            startActivity(Intent(this, ScanHistoryActivity::class.java))
+        }
+
+        binding.btnNavDemoChat.setOnClickListener {
+            binding.drawerLayout.closeDrawer(GravityCompat.END)
+            startActivity(Intent(this, DemoChatActivity::class.java))
+        }
+
         // Close drawer on Back press if open
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -149,9 +160,9 @@ class MainActivity : AppCompatActivity() {
                 OverlayService.stopShield(this)
                 refreshDashboard()
                 val msg = if (prefs.language == PrefsManager.LANG_EN) {
-                    "PerisaiKasih Shield stopped."
+                    "ScamGuard Shield stopped."
                 } else {
-                    "PerisaiKasih dihentikan."
+                    "ScamGuard dihentikan."
                 }
                 Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
             } else {
@@ -181,6 +192,33 @@ class MainActivity : AppCompatActivity() {
             return
         }
         refreshDashboard()
+    }
+
+    /** Scans whatever the user last copied (a message, an email, or a caller's number). */
+    private fun scanClipboard() {
+        val isEn = prefs.language == PrefsManager.LANG_EN
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val text = clipboard.primaryClip
+            ?.takeIf { it.itemCount > 0 }
+            ?.getItemAt(0)
+            ?.coerceToText(this)
+            ?.toString()
+            .orEmpty()
+        if (text.isBlank()) {
+            Toast.makeText(
+                this,
+                if (isEn) {
+                    "Nothing copied yet. Long-press a message or number and tap Copy first."
+                } else {
+                    "Tiada teks disalin. Tekan lama mesej atau nombor dan pilih Salin dahulu."
+                },
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        startActivity(
+            TextScanActivity.scanIntent(this, text, if (isEn) "Copied text" else "Teks disalin")
+        )
     }
 
     private fun startShieldFlow() {
@@ -255,6 +293,7 @@ class MainActivity : AppCompatActivity() {
         binding.tvDrawerTitle.text = if (isEn) "Navigation" else "Navigasi"
         binding.btnNavAppSettings.text = if (isEn) "App Settings" else "Tetapan Aplikasi"
         binding.btnNavDemoSettings.text = if (isEn) "Server & Demo" else "Pelayan & Demo"
+        binding.btnNavDemoChat.text = if (isEn) "Scam Demo Chat" else "Chat Demo Penipuan"
 
         // Shield Status & Activation Card
         when {
@@ -408,7 +447,7 @@ class MainActivity : AppCompatActivity() {
         binding.tvMetricPiiValue.text = prefs.totalPiiMasked.toString()
 
         binding.tvMetricScamsLabel.text = if (isEn) "Threats Flagged" else "Ancaman Dikesan"
-        binding.tvMetricChecksLabel.text = if (isEn) "Screens Checked" else "Jumlah Semakan"
+        binding.tvMetricChecksLabel.text = if (isEn) "Total Checks" else "Jumlah Semakan"
         binding.tvMetricPiiLabel.text = if (isEn) "PII Masked" else "PII Ditapis"
 
         binding.tvMetricBreakdown.text = if (isEn) {
@@ -417,13 +456,45 @@ class MainActivity : AppCompatActivity() {
             "${prefs.highRiskScamsBlocked} Risiko Tinggi · ${prefs.amberWarningsCount} Berhati-hati · ${prefs.greenSafeCount} Selamat"
         }
 
+        val history = prefs.getScanHistory()
+        val today = ScanStats.threatsToday(history)
+        val week = ScanStats.threatsLast7Days(history)
+        binding.tvMetricTrend.text = if (isEn) {
+            "📈 Scams caught — Today: $today · Last 7 days: $week"
+        } else {
+            "📈 Penipuan dikesan — Hari ini: $today · 7 hari lepas: $week"
+        }
+        val sources = ScanStats.threatsBySource(history).take(3)
+        binding.tvMetricSources.text = if (sources.isEmpty()) {
+            if (isEn) "Top sources: none yet" else "Sumber utama: belum ada"
+        } else {
+            (if (isEn) "Top sources: " else "Sumber utama: ") +
+                sources.joinToString(" · ") { "${it.first} (${it.second})" }
+        }
+
+        // Scan copied text card
+        binding.tvScanTextTitle.text = if (isEn) "Check a Message" else "Semak Mesej"
+        binding.tvScanTextDesc.text = if (isEn) {
+            "In Messages, Gmail or Phone: select text and tap \"Scan message\", share it to ScamGuard, or copy it and tap below."
+        } else {
+            "Dalam Messages, Gmail atau Phone: pilih teks dan tekan \"Scan message\", kongsi ke ScamGuard, atau salin dan tekan di bawah."
+        }
+        binding.btnScanClipboard.text = if (isEn) "Scan Copied Text" else "Semak Teks Disalin"
+        binding.btnViewHistory.text = if (isEn) "View all" else "Lihat semua"
+
         // Recent Activity Card (Max 3 items)
         binding.tvRecentTitle.text = if (isEn) "Recent Activity" else "Aktiviti Terkini"
         renderRecentActivity(isEn)
     }
 
     private fun renderRecentActivity(isEn: Boolean) {
-        val recentItems = prefs.getRecentChecks()
+        val history = prefs.getScanHistory()
+        val sourceByTimestamp = history.associate { it.timestampMs to it.sourceApp }
+        val recentItems = if (history.isNotEmpty()) {
+            history.take(3).map { RecentCheckItem(it.riskLevel, it.category, it.timestampMs) }
+        } else {
+            prefs.getRecentChecks()
+        }
         binding.llRecentList.removeAllViews()
 
         if (recentItems.isEmpty()) {
@@ -495,7 +566,10 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 val timeTv = TextView(this).apply {
-                    text = formatRelativeTime(item.timestampMs, isEn)
+                    val source = sourceByTimestamp[item.timestampMs].orEmpty()
+                    text = listOf(source, formatRelativeTime(item.timestampMs, isEn))
+                        .filter { it.isNotBlank() }
+                        .joinToString(" · ")
                     setTextColor(ContextCompat.getColor(this@MainActivity, R.color.pk_text_muted))
                     textSize = 12f
                 }

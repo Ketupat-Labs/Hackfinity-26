@@ -340,9 +340,9 @@ class SettingsActivity : AppCompatActivity() {
         binding.switchAppAudioCapture.text = audioSwitchLabel
         binding.switchDemoAudioCapture.text = audioSwitchLabel
         binding.tvAppAudioHint.text = if (isEn) {
-            "When turned off, PerisaiKasih checks screen visuals only."
+            "When turned off, ScamGuard checks screen visuals only."
         } else {
-            "Jika dimatikan, PerisaiKasih hanya menyemak paparan skrin sahaja."
+            "Jika dimatikan, ScamGuard hanya menyemak paparan skrin sahaja."
         }
 
         binding.tvBackendUrlLabel.text = if (isEn) {

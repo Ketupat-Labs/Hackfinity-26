@@ -5,7 +5,7 @@ import time
 from typing import Dict, List, Optional
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from google import genai
 from google.genai import types
@@ -197,3 +197,75 @@ async def analyze_screen(
         fallback = get_mock_response(language)
         fallback["debug_fallback_reason"] = str(e)
         return fallback
+
+
+TEXT_SYSTEM_PROMPT = """
+You are an anti-scam AI protecting elderly users in Malaysia. You receive the text of a
+message (SMS, email, chat) or a phone number that the user copied or shared from another app.
+Personal data has already been masked as '•••' on the device.
+
+Look for: money/transfer requests, OTP/TAC/PIN or IC requests, suspicious links, urgency/pressure,
+bank/police/LHDN/court impersonation (Macau scam), parcel/customs fees, family-member 'new number'
+impersonation, secrecy instructions, job/investment/prize lures, and love scams.
+
+Return ONLY valid JSON with this exact schema:
+{
+  "risk_level": "RED" | "AMBER" | "GREEN",
+  "confidence_score": 0.0,
+  "scam_category": "Short title of the threat or 'Safe Conversation'",
+  "red_flags": ["Short bullet 1", "Short bullet 2"],
+  "deepfake_detected": false,
+  "deepfake_notes": "",
+  "cross_app_escalation": false,
+  "spoken_warning": "Warm, simple 1-2 sentence alert in the requested language telling the senior what to do.",
+  "family_alert_message": "Clear alert summary ready to forward to a family member."
+}
+"""
+
+
+@app.post("/analyze-text")
+def analyze_text(
+    text: str = Form(...),
+    source_app: str = Form("unknown"),
+    language: str = Form("ms"),
+    device_id: str = Form("default_elder_device"),
+):
+    """Text-only scam check used by the 'Scan message' action on Android.
+
+    Returns 503 when AI is unavailable so the app falls back to its on-device checker
+    (instead of returning the canned mock verdict, which would mislabel safe messages).
+    """
+    if not client:
+        raise HTTPException(status_code=503, detail="AI not configured")
+
+    start_time = time.time()
+    last_error = None
+    user_prompt = (
+        f"Source App: {source_app}\n"
+        f"Target output language: {'Bahasa Melayu' if language == 'ms' else 'English'}.\n"
+        f"Message text:\n\"\"\"\n{text[:4000]}\n\"\"\""
+    )
+
+    for model_name in MODEL_CANDIDATES:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=[TEXT_SYSTEM_PROMPT, user_prompt],
+                config=types.GenerateContentConfig(response_mime_type="application/json"),
+            )
+            result = json.loads(response.text)
+            result["model_used"] = model_name
+            result["latency_ms"] = int((time.time() - start_time) * 1000)
+            SESSION_HISTORY.setdefault(device_id, []).append(
+                {
+                    "app": source_app,
+                    "risk": result.get("risk_level"),
+                    "category": result.get("scam_category"),
+                }
+            )
+            return result
+        except Exception as model_err:
+            last_error = f"{model_name}: {model_err}"
+            continue
+
+    raise HTTPException(status_code=502, detail=last_error or "All model candidates failed")

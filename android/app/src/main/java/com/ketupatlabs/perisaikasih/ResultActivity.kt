@@ -207,7 +207,7 @@ class ResultActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
             binding.llBadgeRow.visibility = View.GONE
         }
 
-        binding.tvWarningHeader.text = if (isEn) "PerisaiKasih Advice" else "Nasihat PerisaiKasih"
+        binding.tvWarningHeader.text = if (isEn) "ScamGuard Advice" else "Nasihat ScamGuard"
         binding.tvSpokenWarning.text = result.spokenWarning.ifBlank {
             if (isEn) "No voice warning provided." else "Tiada nasihat suara."
         }
@@ -364,7 +364,7 @@ class ResultActivity : AppCompatActivity(), TextToSpeech.OnInitListener {
         val configuredDigits = prefs.configuredFamilyDigits()
         val alertText = currentResult?.familyAlertMessage?.ifBlank { null }
             ?: currentResult?.spokenWarning
-            ?: "PerisaiKasih Alert: Potential scam detected."
+            ?: "ScamGuard Alert: Potential scam detected."
         val shareImageUri = resolveShareableImageUri()
 
         if (shareImageUri != null) {

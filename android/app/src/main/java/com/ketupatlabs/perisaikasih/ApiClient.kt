@@ -88,6 +88,49 @@ object ApiClient {
         }
     }
 
+    /** Sends already PII-masked text to the backend AI. Fails fast so the caller can fall back on-device. */
+    suspend fun analyzeText(
+        baseUrl: String,
+        text: String,
+        sourceApp: String,
+        language: String,
+        deviceId: String = "android_senior_demo"
+    ): Result<String> = withContext(Dispatchers.IO) {
+        try {
+            val cleanBaseUrl = normalizeUrl(baseUrl)
+                ?: return@withContext Result.failure(IllegalArgumentException("Invalid backend URL"))
+
+            val formBody = FormBody.Builder()
+                .add("text", text)
+                .add("source_app", sourceApp)
+                .add("language", language)
+                .add("device_id", deviceId)
+                .build()
+
+            val request = Request.Builder()
+                .url("$cleanBaseUrl/analyze-text")
+                .post(formBody)
+                .build()
+
+            textClient.newCall(request).execute().use { response ->
+                val body = response.body?.string().orEmpty()
+                if (!response.isSuccessful || body.isBlank()) {
+                    return@withContext Result.failure(IOException("HTTP ${response.code}"))
+                }
+                Result.success(body)
+            }
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    private val textClient: OkHttpClient by lazy {
+        client.newBuilder()
+            .connectTimeout(4, TimeUnit.SECONDS)
+            .readTimeout(20, TimeUnit.SECONDS)
+            .build()
+    }
+
     suspend fun checkHealth(baseUrl: String): Result<ServerHealth> = withContext(Dispatchers.IO) {
         try {
             val cleanBaseUrl = normalizeUrl(baseUrl)

@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "PerisaiKasih"
 include(":app")
+include(":chatdemo")

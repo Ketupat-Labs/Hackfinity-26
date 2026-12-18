@@ -3,12 +3,26 @@ package com.ketupatlabs.perisaikasih
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
+import org.json.JSONArray
+import org.json.JSONObject
 
 data class RecentCheckItem(
     val riskLevel: String,
     val category: String,
     val timestampMs: Long
 )
+
+/** One saved scan (text or screen) shown in Scan History. [snippet] is already PII-masked. */
+data class ScanRecord(
+    val riskLevel: String,
+    val category: String,
+    val sourceApp: String,
+    val snippet: String,
+    val redFlags: List<String>,
+    val timestampMs: Long
+) {
+    val isThreat: Boolean get() = riskLevel == "RED" || riskLevel == "AMBER"
+}
 
 class PrefsManager internal constructor(
     private val prefs: SharedPreferences,
@@ -162,6 +176,56 @@ class PrefsManager internal constructor(
         editor.apply()
     }
 
+    fun getScanHistory(): List<ScanRecord> {
+        val raw = prefs.getString(KEY_SCAN_HISTORY, null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val flagsArr = o.optJSONArray("flags")
+                ScanRecord(
+                    riskLevel = o.optString("risk"),
+                    category = o.optString("category"),
+                    sourceApp = o.optString("source"),
+                    snippet = o.optString("snippet"),
+                    redFlags = (0 until (flagsArr?.length() ?: 0)).map { flagsArr!!.optString(it) },
+                    timestampMs = o.optLong("ts")
+                )
+            }
+        } catch (e: Exception) {
+            emptyList()
+        }
+    }
+
+    /** Updates the dashboard counters and appends the scan to the persistent history (newest first). */
+    fun recordScan(
+        riskLevel: String,
+        scamCategory: String,
+        sourceApp: String,
+        maskedSnippet: String,
+        redFlags: List<String>,
+        piiRedactedCount: Int,
+        timestampMs: Long = System.currentTimeMillis()
+    ) {
+        recordAnalysisOutcome(riskLevel, scamCategory, piiRedactedCount, timestampMs)
+
+        val entry = JSONObject()
+            .put("risk", riskLevel.trim().uppercase())
+            .put("category", scamCategory.trim())
+            .put("source", sourceApp.trim())
+            .put("snippet", maskedSnippet.trim().take(MAX_SNIPPET_CHARS))
+            .put("flags", JSONArray(redFlags.take(5)))
+            .put("ts", timestampMs)
+
+        val existing = prefs.getString(KEY_SCAN_HISTORY, null)
+            ?.let { runCatching { JSONArray(it) }.getOrNull() } ?: JSONArray()
+        val updated = JSONArray().put(entry)
+        for (i in 0 until minOf(existing.length(), MAX_HISTORY - 1)) {
+            updated.put(existing.get(i))
+        }
+        prefs.edit().putString(KEY_SCAN_HISTORY, updated.toString()).apply()
+    }
+
     fun clearFamilyContact() {
         prefs.edit()
             .remove(KEY_FAMILY_PHONE)
@@ -197,6 +261,9 @@ class PrefsManager internal constructor(
         private const val KEY_LAST_VERDICT_CATEGORY = "analytics_last_verdict_category"
         private const val KEY_LAST_CHECK_TS = "analytics_last_check_ts"
         private const val KEY_RECENT_CHECKS = "analytics_recent_checks"
+        private const val KEY_SCAN_HISTORY = "scan_history_json"
+        private const val MAX_HISTORY = 200
+        private const val MAX_SNIPPET_CHARS = 600
 
         const val LANG_MS = "ms"
         const val LANG_EN = "en"

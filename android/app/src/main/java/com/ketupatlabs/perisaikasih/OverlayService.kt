@@ -220,7 +220,7 @@ class OverlayService : Service() {
 
         imageReader = reader
         virtualDisplay = projection.createVirtualDisplay(
-            "PerisaiKasihCapture",
+            "ScamGuardCapture",
             width,
             height,
             densityDpi,
@@ -306,7 +306,7 @@ class OverlayService : Service() {
         if (isScanning) return
         if (mediaProjection == null || imageReader == null) {
             val msg = if (prefs.language == PrefsManager.LANG_EN) {
-                "Screen capture is not ready. Please restart PerisaiKasih from the app."
+                "Screen capture is not ready. Please restart ScamGuard from the app."
             } else {
                 "Rakaman skrin belum bersedia. Sila aktifkan semula dari aplikasi."
             }
@@ -412,9 +412,12 @@ class OverlayService : Service() {
                 apiResult.onSuccess { json ->
                     try {
                         val parsed = ScamAnalysisResult.fromJson(json)
-                        prefs.recordAnalysisOutcome(
+                        prefs.recordScan(
                             riskLevel = parsed.riskLevel,
                             scamCategory = parsed.scamCategory,
+                            sourceApp = if (isEn) "Screen check" else "Semakan skrin",
+                            maskedSnippet = "",
+                            redFlags = parsed.redFlags,
                             piiRedactedCount = redactionResult.redactedCount
                         )
                     } catch (parseErr: Exception) {
