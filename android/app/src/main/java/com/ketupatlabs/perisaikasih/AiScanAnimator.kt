@@ -21,7 +21,6 @@ class AiScanAnimator(root: View, isEn: Boolean) {
     private val frame: View = root.findViewById(R.id.flAiScanFrame)
     private val image: ImageView = root.findViewById(R.id.ivAiScanImage)
     private val beam: View = root.findViewById(R.id.llAiScanBeam)
-    private val title: TextView = root.findViewById(R.id.tvAiScanTitle)
     private val step: TextView = root.findViewById(R.id.tvAiScanStep)
     private val detail: TextView = root.findViewById(R.id.tvAiScanDetail)
     private val progress: ProgressBar = root.findViewById(R.id.pbAiScan)
@@ -33,24 +32,21 @@ class AiScanAnimator(root: View, isEn: Boolean) {
 
     private val sourcePill: TextView? =
         (root.findViewById<View>(R.id.aiScanCard) ?: root).findViewById(R.id.tvPopupSource)
-    private val sourceText = PhotoScanActivity.sourceLabel(isEn)
-    private val titleText = if (isEn) "AI Photo Scan" else "Imbasan Foto AI"
+    private val sourceText = if (isEn) "AI Photo Scan" else "Imbasan Foto AI"
     private val doneText = if (isEn) "Scan complete" else "Imbasan selesai"
     private val steps = if (isEn) {
         listOf(
             "Scanning for AI…" to "Face & skin texture",
             "Analysing details…" to "Eyes, ears, teeth & hair edges",
             "Checking lighting…" to "Shadows, reflections & background",
-            "Looking for AI traces…" to "GAN / diffusion artefacts & AI labels",
-            "Almost done…" to "Weighing the evidence"
+            "Looking for AI traces…" to "GAN / diffusion artefacts & AI labels"
         )
     } else {
         listOf(
             "Mengimbas AI…" to "Wajah & tekstur kulit",
             "Menganalisis butiran…" to "Mata, telinga, gigi & tepi rambut",
             "Menyemak pencahayaan…" to "Bayang, pantulan & latar belakang",
-            "Mencari kesan AI…" to "Artifak GAN / difusi & label AI",
-            "Hampir siap…" to "Menilai bukti"
+            "Mencari kesan AI…" to "Artifak GAN / difusi & label AI"
         )
     }
 
@@ -64,7 +60,6 @@ class AiScanAnimator(root: View, isEn: Boolean) {
     }
 
     fun start(bitmap: Bitmap?) {
-        title.text = titleText
         sourcePill?.text = sourceText
         bitmap?.let(image::setImageBitmap)
         showStep(0)
@@ -111,11 +106,11 @@ class AiScanAnimator(root: View, isEn: Boolean) {
     }
 
     companion object {
-        private const val STEP_MS = 650L
-        private const val SWEEP_MS = 1400L
+        private const val STEP_MS = 500L
+        private const val SWEEP_MS = 1100L
 
         /** The scan screen stays up at least this long so the user can see what's being checked. */
-        const val MIN_SCAN_MS = 3300L
-        const val DONE_HOLD_MS = 450L
+        const val MIN_SCAN_MS = 2200L
+        const val DONE_HOLD_MS = 300L
     }
 }

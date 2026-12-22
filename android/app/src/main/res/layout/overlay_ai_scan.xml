@@ -1,26 +1,126 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Popup shown over any app after "Scan photo for AI" in the shield menu:
-     first the "AI Photo Scan" animation card, then the verdict card in the same window. -->
+<!-- Shield "Scan photo for AI": a see-through scan over the real screen (no dim, no card),
+     with a small status chip; then the verdict card in the same window. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/flAiScanScrim"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#8C000000"
-    android:paddingHorizontal="20dp"
-    android:paddingVertical="36dp">
+    android:background="@android:color/transparent">
 
-    <include
+    <FrameLayout
         android:id="@+id/aiScanCard"
-        layout="@layout/view_ai_scan_card"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_gravity="center" />
+        android:layout_height="match_parent">
+
+        <!-- The scan line sweeps over whatever is on screen -->
+        <FrameLayout
+            android:id="@+id/flAiScanFrame"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clipChildren="true">
+
+            <!-- Unused here (the real screen is the picture); kept for AiScanAnimator -->
+            <androidx.appcompat.widget.AppCompatImageView
+                android:id="@+id/ivAiScanImage"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+                android:visibility="invisible" />
+
+            <LinearLayout
+                android:id="@+id/llAiScanBeam"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="72dp"
+                    android:background="@drawable/bg_scan_beam_soft" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="2dp"
+                    android:background="#2DD4BF" />
+            </LinearLayout>
+
+        </FrameLayout>
+
+        <!-- Small frosted status chip -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:layout_marginHorizontal="32dp"
+            android:layout_marginBottom="96dp"
+            android:background="@drawable/bg_scan_chip"
+            android:elevation="4dp"
+            android:orientation="vertical"
+            android:paddingHorizontal="18dp"
+            android:paddingTop="12dp"
+            android:paddingBottom="14dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <androidx.appcompat.widget.AppCompatImageView
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_marginEnd="6dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_shield"
+                    app:tint="@color/pk_navy_primary" />
+
+                <TextView
+                    android:id="@+id/tvPopupSource"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="@color/pk_text_muted"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvAiScanStep"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:textColor="@color/pk_navy_primary"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvAiScanDetail"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:textColor="@color/pk_text_secondary"
+                android:textSize="13sp" />
+
+            <ProgressBar
+                android:id="@+id/pbAiScan"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="4dp"
+                android:layout_marginTop="10dp"
+                android:indeterminate="false"
+                android:max="100"
+                android:progressBackgroundTint="@color/pk_border"
+                android:progressTint="@color/pk_navy_primary" />
+        </LinearLayout>
+    </FrameLayout>
 
     <include
         android:id="@+id/photoVerdictCard"
         layout="@layout/view_photo_verdict_card"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_gravity="center"
+        android:layout_gravity="bottom"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="56dp"
+        android:layout_marginBottom="32dp"
         android:visibility="gone" />
 </FrameLayout>

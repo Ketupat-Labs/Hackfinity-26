@@ -437,9 +437,9 @@ class OverlayService : Service() {
                     }
                 }
                 val startedAt = SystemClock.elapsedRealtime()
-                // Show the scan on a copy: on-device redaction draws onto the analysed bitmap.
+                // Thumbnail for the verdict card (on-device redaction draws onto the analysed bitmap).
                 val preview = scaled.copy(Bitmap.Config.ARGB_8888, false)
-                val animator = showAiScanOverlay(preview, isEn)
+                val animator = showAiScanOverlay(isEn)
 
                 val outcome = PhotoScanActivity.analyzeBitmap(
                     context = this@OverlayService,
@@ -477,11 +477,15 @@ class OverlayService : Service() {
         photoVerdictCard = PhotoVerdictCard(themed, view, prefs).also {
             it.show(outcome, preview) { removeAiScanOverlay() }
         }
-        view.findViewById<View>(R.id.flAiScanScrim).setOnClickListener { removeAiScanOverlay() }
+        // The scan itself is see-through; dim lightly only behind the verdict card.
+        view.findViewById<View>(R.id.flAiScanScrim).apply {
+            setBackgroundColor(ContextCompat.getColor(this@OverlayService, R.color.pk_scan_scrim))
+            setOnClickListener { removeAiScanOverlay() }
+        }
     }
 
     @SuppressLint("InflateParams")
-    private fun showAiScanOverlay(preview: Bitmap, isEn: Boolean): AiScanAnimator {
+    private fun showAiScanOverlay(isEn: Boolean): AiScanAnimator {
         removeAiScanOverlay()
         // A Service has no app theme; Material components (MaterialCardView) need one to inflate.
         val themed = ContextThemeWrapper(this, R.style.Theme_PerisaiKasih)
@@ -498,7 +502,7 @@ class OverlayService : Service() {
         aiScanView = view
         return AiScanAnimator(view, isEn).also {
             aiScanAnimator = it
-            it.start(preview)
+            it.start(null) // see-through: the scan line sweeps over the real screen
         }
     }
 

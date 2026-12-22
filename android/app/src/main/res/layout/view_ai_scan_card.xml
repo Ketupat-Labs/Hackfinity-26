@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- "AI Photo Scan" card: the photo with a moving scan line, progress and the current check step.
+<!-- Compact "AI Photo Scan" card: photo with a moving scan line, the current check and a thin progress bar.
      Same white card style as the "Scan message" popup. Driven by AiScanAnimator. -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    app:cardBackgroundColor="@color/pk_card_bg"
+    app:cardBackgroundColor="@color/pk_popup_card_bg"
     app:cardCornerRadius="24dp"
-    app:cardElevation="12dp"
+    app:cardElevation="8dp"
     app:strokeColor="@color/pk_border"
     app:strokeWidth="1dp">
 
@@ -22,21 +22,12 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="20dp">
-
-            <TextView
-                android:id="@+id/tvAiScanTitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginBottom="14dp"
-                android:textColor="@color/pk_text_primary"
-                android:textSize="21sp"
-                android:textStyle="bold" />
+            android:padding="16dp">
 
             <FrameLayout
                 android:id="@+id/flAiScanFrame"
                 android:layout_width="match_parent"
-                android:layout_height="280dp"
+                android:layout_height="200dp"
                 android:background="@drawable/bg_scan_frame"
                 android:clipChildren="true"
                 android:clipToOutline="true">
@@ -57,12 +48,12 @@
 
                     <View
                         android:layout_width="match_parent"
-                        android:layout_height="64dp"
+                        android:layout_height="48dp"
                         android:background="@drawable/bg_scan_beam_glow" />
 
                     <View
                         android:layout_width="match_parent"
-                        android:layout_height="3dp"
+                        android:layout_height="2dp"
                         android:background="#14B8A6" />
                 </LinearLayout>
 
@@ -79,25 +70,24 @@
                 android:id="@+id/tvAiScanStep"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
+                android:layout_marginTop="12dp"
                 android:textColor="@color/pk_navy_primary"
-                android:textSize="19sp"
+                android:textSize="17sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvAiScanDetail"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:textColor="@color/pk_text_secondary"
-                android:textSize="15sp" />
+                android:textColor="@color/pk_text_muted"
+                android:textSize="14sp" />
 
             <ProgressBar
                 android:id="@+id/pbAiScan"
                 style="?android:attr/progressBarStyleHorizontal"
                 android:layout_width="match_parent"
-                android:layout_height="8dp"
-                android:layout_marginTop="14dp"
+                android:layout_height="4dp"
+                android:layout_marginTop="10dp"
                 android:indeterminate="false"
                 android:max="100"
                 android:progressBackgroundTint="@color/pk_border"

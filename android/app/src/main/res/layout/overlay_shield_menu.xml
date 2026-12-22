@@ -6,7 +6,7 @@
     android:id="@+id/flShieldMenuScrim"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#8C000000"
+    android:background="@color/pk_popup_scrim"
     android:padding="24dp">
 
     <com.google.android.material.card.MaterialCardView
@@ -15,7 +15,7 @@
         android:layout_gravity="center"
         android:clickable="true"
         android:focusable="false"
-        app:cardBackgroundColor="@color/pk_card_bg"
+        app:cardBackgroundColor="@color/pk_popup_card_bg"
         app:cardCornerRadius="24dp"
         app:cardElevation="12dp"
         app:strokeColor="@color/pk_border"

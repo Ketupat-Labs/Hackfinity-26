@@ -45,15 +45,16 @@ class PhotoVerdictCard(
         imageFile = outcome.imageFile
 
         root.findViewById<View>(R.id.aiScanCard)?.visibility = View.GONE
-        root.findViewById<View>(R.id.photoVerdictCard).visibility = View.VISIBLE
-
         val card = root.findViewById<View>(R.id.photoVerdictCard)
+        card.visibility = View.VISIBLE
+        // Rises softly from where the scan chip was.
+        card.alpha = 0f
+        card.translationY = dp(24f)
+        card.animate().alpha(1f).translationY(0f).setDuration(260L).start()
         card.findViewById<TextView>(R.id.tvPopupSource)?.text = PhotoScanActivity.sourceLabel(isEn)
 
         val style = styleFor(r)
         val red = ContextCompat.getColor(context, style.colorRes)
-        root.findViewById<View>(R.id.llVerdictBanner)
-            .setBackgroundColor(ContextCompat.getColor(context, style.lightColorRes))
         root.findViewById<ImageView>(R.id.ivVerdictIcon).apply {
             setImageResource(style.iconRes)
             imageTintList = ColorStateList.valueOf(red)
@@ -82,21 +83,20 @@ class PhotoVerdictCard(
                 ContextCompat.getColor(context, style.barColorRes)
             )
         }
-        text(R.id.tvVerdictCategory, r.scamCategory)
+        // The title already says it; keep the category line hidden for a cleaner card.
+        root.findViewById<TextView>(R.id.tvVerdictCategory).visibility = View.GONE
 
-        root.findViewById<TextView>(R.id.tvVerdictNotes).apply {
-            text = r.deepfakeNotes
-            visibility = if (r.deepfakeNotes.isBlank()) View.GONE else View.VISIBLE
-        }
+        // Kept compact: the header already says what the note box would repeat.
+        root.findViewById<TextView>(R.id.tvVerdictNotes).visibility = View.GONE
 
         text(R.id.tvVerdictWhyTitle, if (isEn) "Why we think so" else "Kenapa kami berpendapat begitu")
-        fillBullets(R.id.llVerdictReasons, r.redFlags, "•")
+        fillBullets(R.id.llVerdictReasons, r.redFlags.take(MAX_REASONS), "•")
 
         text(R.id.tvVerdictAdviceTitle, if (isEn) "What you should do" else "Apa yang perlu anda buat")
         fillBullets(R.id.llVerdictAdvice, adviceFor(r), "✓")
 
         root.findViewById<MaterialButton>(R.id.btnVerdictListen).apply {
-            text = if (isEn) "Read this to me" else "Bacakan untuk saya"
+            contentDescription = if (isEn) "Read this to me" else "Bacakan untuk saya"
             setOnClickListener { speak(r.spokenWarning) }
         }
         root.findViewById<MaterialButton>(R.id.btnVerdictDone).apply {
@@ -151,7 +151,6 @@ class PhotoVerdictCard(
         val stamp: String,
         val confidenceLabel: String,
         val colorRes: Int,
-        val lightColorRes: Int,
         val barColorRes: Int,
         val iconRes: Int
     )
@@ -163,7 +162,6 @@ class PhotoVerdictCard(
             stamp = if (isEn) "REAL" else "ASLI",
             confidenceLabel = if (isEn) "Real-photo confidence" else "Keyakinan foto asli",
             colorRes = R.color.pk_green_bg,
-            lightColorRes = R.color.pk_green_light,
             barColorRes = R.color.pk_green_border,
             iconRes = R.drawable.ic_shield_check
         )
@@ -173,7 +171,6 @@ class PhotoVerdictCard(
             stamp = "AI?",
             confidenceLabel = if (isEn) "AI likelihood" else "Kebarangkalian AI",
             colorRes = R.color.pk_amber_bg,
-            lightColorRes = R.color.pk_amber_light,
             barColorRes = R.color.pk_amber_border,
             iconRes = R.drawable.ic_warning
         )
@@ -183,7 +180,6 @@ class PhotoVerdictCard(
             stamp = "AI",
             confidenceLabel = if (isEn) "AI likelihood" else "Kebarangkalian AI",
             colorRes = R.color.pk_red_bg,
-            lightColorRes = R.color.pk_red_light,
             barColorRes = R.color.pk_red_border,
             iconRes = R.drawable.ic_shield_alert
         ) else VerdictStyle(
@@ -192,7 +188,6 @@ class PhotoVerdictCard(
             stamp = if (isEn) "FAKE" else "PALSU",
             confidenceLabel = if (isEn) "Fake likelihood" else "Kebarangkalian palsu",
             colorRes = R.color.pk_red_bg,
-            lightColorRes = R.color.pk_red_light,
             barColorRes = R.color.pk_red_border,
             iconRes = R.drawable.ic_shield_alert
         )
@@ -225,17 +220,20 @@ class PhotoVerdictCard(
     private fun fillBullets(containerId: Int, items: List<String>, bullet: String) {
         val container = root.findViewById<LinearLayout>(containerId)
         container.removeAllViews()
-        val gap = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 6f, context.resources.displayMetrics).roundToInt()
+        val gap = dp(4f).roundToInt()
         items.forEach { item ->
             container.addView(TextView(context).apply {
                 text = "$bullet  $item"
                 setTextColor(BULLET_TEXT_COLOR)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                 setLineSpacing(0f, 1.1f)
                 setPadding(0, gap, 0, 0)
             })
         }
     }
+
+    private fun dp(value: Float): Float =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, context.resources.displayMetrics)
 
     /** Opens WhatsApp (or the share sheet) with the masked photo and the family alert message. */
     private fun sendFamilyAlert() {
@@ -284,6 +282,7 @@ class PhotoVerdictCard(
     }
 
     private companion object {
+        const val MAX_REASONS = 3
         const val BULLET_TEXT_COLOR = 0xFF0F172A.toInt()
     }
 }

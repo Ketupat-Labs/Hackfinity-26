@@ -8,6 +8,11 @@
     <color name="pk_gold_bright">#FBBF24</color>
     <color name="pk_bg_surface">#F4F6F9</color>
     <color name="pk_card_bg">#FFFFFF</color>
+    <!-- Floating ScamGuard popups over other apps: slightly see-through card, light dim behind -->
+    <color name="pk_popup_card_bg">#F0FFFFFF</color>
+    <color name="pk_popup_scrim">#4D000000</color>
+    <color name="pk_scan_sheet_bg">#EBFFFFFF</color>
+    <color name="pk_scan_scrim">#1F000000</color>
     <color name="pk_chip_bg">#F1F5F9</color>
     <color name="pk_text_primary">#0F172A</color>
     <color name="pk_text_secondary">#334155</color>

@@ -1,32 +1,167 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Photo check verdict, shown in the same popup right after the "AI Photo Scan" animation.
-     Same white card style as the "Scan message" popup. Bound by PhotoVerdictCard. -->
+<!-- Photo check verdict. Light, frosted sheet in the same style as the "AI Photo Scan" status
+     chip, so the scan flows straight into the result. Bound by PhotoVerdictCard. -->
 <com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:clickable="true"
     android:focusable="false"
-    app:cardBackgroundColor="@color/pk_card_bg"
+    app:cardBackgroundColor="@color/pk_scan_sheet_bg"
     app:cardCornerRadius="24dp"
-    app:cardElevation="12dp"
-    app:strokeColor="@color/pk_border"
+    app:cardElevation="4dp"
+    app:strokeColor="#66FFFFFF"
     app:strokeWidth="1dp">
 
-    <!-- Brand strip and buttons stay put; the middle scrolls (the weighted ScrollView shrinks
+    <!-- Header and buttons stay put; the middle scrolls (the weighted ScrollView shrinks
          when the card would be taller than the screen). -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="vertical">
+        android:orientation="vertical"
+        android:paddingHorizontal="18dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="12dp">
 
-        <include layout="@layout/view_popup_brand_strip" />
+        <!-- Same label row as the scan chip -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <androidx.appcompat.widget.AppCompatImageView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:layout_marginEnd="6dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_shield"
+                app:tint="@color/pk_navy_primary" />
+
+            <TextView
+                android:id="@+id/tvPopupSource"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="@color/pk_text_muted"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <androidx.appcompat.widget.AppCompatImageView
+                android:id="@+id/ivVerdictIcon"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_shield_alert" />
+        </LinearLayout>
+
+        <!-- Thumbnail + verdict -->
+        <LinearLayout
+            android:id="@+id/llVerdictBanner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:baselineAligned="false"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <FrameLayout
+                android:layout_width="60dp"
+                android:layout_height="60dp"
+                android:layout_marginEnd="14dp"
+                android:background="@drawable/bg_scan_frame"
+                android:clipToOutline="true">
+
+                <androidx.appcompat.widget.AppCompatImageView
+                    android:id="@+id/ivVerdictThumb"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="no"
+                    android:scaleType="centerCrop" />
+
+                <TextView
+                    android:id="@+id/tvVerdictStamp"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="bottom|end"
+                    android:layout_margin="4dp"
+                    android:background="@drawable/bg_ai_stamp"
+                    android:backgroundTint="@color/pk_red_bg"
+                    android:paddingHorizontal="6dp"
+                    android:paddingVertical="1dp"
+                    android:textColor="@android:color/white"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </FrameLayout>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvVerdictTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textSize="19sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvVerdictSubtitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:textColor="@color/pk_text_secondary"
+                    android:textSize="14sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- One slim confidence line, like the scan progress bar -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvVerdictConfidenceLabel"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:textColor="@color/pk_text_muted"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/tvVerdictConfidence"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <ProgressBar
+            android:id="@+id/pbVerdictConfidence"
+            style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent"
+            android:layout_height="4dp"
+            android:layout_marginTop="6dp"
+            android:max="100"
+            android:progressBackgroundTint="@color/pk_border"
+            android:progressTint="@color/pk_red_border" />
+
+        <TextView
+            android:id="@+id/tvVerdictCategory"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:visibility="gone" />
 
         <ScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:fadingEdgeLength="24dp"
+            android:fadingEdgeLength="16dp"
             android:requiresFadingEdge="vertical"
             android:scrollbars="none">
 
@@ -35,203 +170,74 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <!-- Verdict header (light tint of the verdict colour, like the message popup) -->
-                <LinearLayout
-                    android:id="@+id/llVerdictBanner"
+                <TextView
+                    android:id="@+id/tvVerdictNotes"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:background="@color/pk_red_light"
-                    android:gravity="center_horizontal"
-                    android:orientation="vertical"
-                    android:paddingHorizontal="20dp"
-                    android:paddingVertical="18dp">
+                    android:visibility="gone" />
 
-                    <androidx.appcompat.widget.AppCompatImageView
-                        android:id="@+id/ivVerdictIcon"
-                        android:layout_width="52dp"
-                        android:layout_height="52dp"
-                        android:importantForAccessibility="no"
-                        android:src="@drawable/ic_shield_alert" />
-
-                    <TextView
-                        android:id="@+id/tvVerdictTitle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:gravity="center"
-                        android:textSize="24sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/tvVerdictSubtitle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:gravity="center"
-                        android:textColor="@color/pk_text_secondary"
-                        android:textSize="16sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
+                <TextView
+                    android:id="@+id/tvVerdictWhyTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="14dp"
+                    android:textColor="@color/pk_text_primary"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
 
                 <LinearLayout
+                    android:id="@+id/llVerdictReasons"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:paddingHorizontal="20dp"
-                    android:paddingTop="16dp">
+                    android:orientation="vertical" />
 
-                    <!-- Thumbnail + confidence -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:baselineAligned="false"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/tvVerdictAdviceTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:textColor="@color/pk_text_primary"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
 
-                        <FrameLayout
-                            android:layout_width="96dp"
-                            android:layout_height="96dp"
-                            android:layout_marginEnd="16dp"
-                            android:background="@drawable/bg_scan_frame"
-                            android:clipToOutline="true">
-
-                            <androidx.appcompat.widget.AppCompatImageView
-                                android:id="@+id/ivVerdictThumb"
-                                android:layout_width="match_parent"
-                                android:layout_height="match_parent"
-                                android:importantForAccessibility="no"
-                                android:scaleType="centerCrop" />
-
-                            <TextView
-                                android:id="@+id/tvVerdictStamp"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_gravity="bottom|end"
-                                android:layout_margin="6dp"
-                                android:background="@drawable/bg_ai_stamp"
-                                android:backgroundTint="@color/pk_red_bg"
-                                android:paddingHorizontal="8dp"
-                                android:paddingVertical="2dp"
-                                android:textColor="@android:color/white"
-                                android:textSize="13sp"
-                                android:textStyle="bold" />
-                        </FrameLayout>
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:id="@+id/tvVerdictConfidenceLabel"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:textColor="@color/pk_text_muted"
-                                android:textSize="14sp" />
-
-                            <TextView
-                                android:id="@+id/tvVerdictConfidence"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:textSize="32sp"
-                                android:textStyle="bold" />
-
-                            <ProgressBar
-                                android:id="@+id/pbVerdictConfidence"
-                                style="?android:attr/progressBarStyleHorizontal"
-                                android:layout_width="match_parent"
-                                android:layout_height="8dp"
-                                android:layout_marginTop="2dp"
-                                android:max="100"
-                                android:progressBackgroundTint="@color/pk_border"
-                                android:progressTint="@color/pk_red_border" />
-
-                            <TextView
-                                android:id="@+id/tvVerdictCategory"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="6dp"
-                                android:textColor="@color/pk_text_secondary"
-                                android:textSize="15sp"
-                                android:textStyle="bold" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/tvVerdictNotes"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
-                        android:background="@drawable/bg_status_pill"
-                        android:padding="12dp"
-                        android:textColor="@color/pk_text_secondary"
-                        android:textSize="14sp"
-                        android:textStyle="italic" />
-
-                    <TextView
-                        android:id="@+id/tvVerdictWhyTitle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
-                        android:textColor="@color/pk_text_primary"
-                        android:textSize="16sp"
-                        android:textStyle="bold" />
-
-                    <LinearLayout
-                        android:id="@+id/llVerdictReasons"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical" />
-
-                    <TextView
-                        android:id="@+id/tvVerdictAdviceTitle"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
-                        android:textColor="@color/pk_text_primary"
-                        android:textSize="16sp"
-                        android:textStyle="bold" />
-
-                    <LinearLayout
-                        android:id="@+id/llVerdictAdvice"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical" />
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnVerdictListen"
-                        style="@style/Widget.Material3.Button.TextButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_gravity="center_horizontal"
-                        android:layout_marginTop="6dp"
-                        android:textAllCaps="false"
-                        android:textColor="@color/pk_navy_primary"
-                        android:textSize="15sp"
-                        app:icon="@drawable/ic_play"
-                        app:iconTint="@color/pk_navy_primary" />
-                </LinearLayout>
+                <LinearLayout
+                    android:id="@+id/llVerdictAdvice"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
             </LinearLayout>
         </ScrollView>
 
+        <!-- Actions -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
             android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:padding="16dp">
+            android:orientation="horizontal">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnVerdictListen"
+                style="@style/Widget.Material3.Button.IconButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:insetLeft="0dp"
+                android:insetTop="0dp"
+                android:insetRight="0dp"
+                android:insetBottom="0dp"
+                app:icon="@drawable/ic_play"
+                app:iconTint="@color/pk_navy_primary" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnVerdictFamily"
                 style="@style/Widget.Material3.Button.TextButton"
                 android:layout_width="0dp"
-                android:layout_height="56dp"
-                android:layout_marginEnd="8dp"
+                android:layout_height="48dp"
+                android:layout_marginHorizontal="4dp"
                 android:layout_weight="1"
                 android:textAllCaps="false"
                 android:textColor="@color/pk_navy_primary"
-                android:textSize="15sp"
+                android:textSize="14sp"
                 android:textStyle="bold"
                 app:icon="@drawable/ic_family"
                 app:iconTint="@color/pk_navy_primary" />
@@ -239,12 +245,12 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnVerdictDone"
                 android:layout_width="0dp"
-                android:layout_height="56dp"
+                android:layout_height="48dp"
                 android:layout_weight="1"
                 android:backgroundTint="@color/pk_navy_primary"
                 android:textAllCaps="false"
-                android:textColor="@color/pk_gold_bright"
-                android:textSize="18sp"
+                android:textColor="@color/white"
+                android:textSize="15sp"
                 android:textStyle="bold"
                 app:cornerRadius="14dp" />
         </LinearLayout>
